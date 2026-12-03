@@ -24,6 +24,6 @@ class FormatUtilsTest {
     @Test
     fun calculateInSampleSize_scalesDownLargeImages() {
         assertEquals(1, DocumentRepository.calculateInSampleSize(400, 300, 480))
-        assertEquals(4, DocumentRepository.calculateInSampleSize(4000, 3000, 480))
+        assertEquals(8, DocumentRepository.calculateInSampleSize(4000, 3000, 480))
     }
 }

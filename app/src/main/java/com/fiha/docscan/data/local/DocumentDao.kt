@@ -25,6 +25,9 @@ interface DocumentDao {
     @Update
     suspend fun updateDocument(document: ScannedDocumentEntity)
 
+    @Query("UPDATE scanned_documents SET isFavorite = :isFavorite WHERE id = :id")
+    suspend fun updateFavorite(id: Long, isFavorite: Boolean)
+
     @Delete
     suspend fun deleteDocument(document: ScannedDocumentEntity)
 }

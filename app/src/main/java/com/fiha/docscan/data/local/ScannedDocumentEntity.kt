@@ -11,5 +11,7 @@ data class ScannedDocumentEntity(
     val pdfPath: String,
     val thumbnailPath: String?,
     val pageCount: Int,
-    val createdAt: Long = System.currentTimeMillis()
+    val createdAt: Long = System.currentTimeMillis(),
+    val fileSizeBytes: Long = 0L,
+    val isFavorite: Boolean = false
 )

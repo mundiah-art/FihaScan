@@ -1,11 +1,13 @@
 package com.fiha.docscan
 
+import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.FileProvider
@@ -22,13 +24,8 @@ import java.io.File
 
 class MainActivity : ComponentActivity() {
 
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-
-        val database = FihaScanDatabase.getInstance(applicationContext)
-        val repository = DocumentRepository(applicationContext, database.documentDao())
-
-        val scannerOptions = GmsDocumentScannerOptions.Builder()
+    private val scanner by lazy {
+        val options = GmsDocumentScannerOptions.Builder()
             .setGalleryImportAllowed(true)
             .setPageLimit(20)
             .setResultFormats(
@@ -37,8 +34,15 @@ class MainActivity : ComponentActivity() {
             )
             .setScannerMode(GmsDocumentScannerOptions.SCANNER_MODE_FULL)
             .build()
+        GmsDocumentScanning.getClient(options)
+    }
 
-        val scanner = GmsDocumentScanning.getClient(scannerOptions)
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+
+        val database = FihaScanDatabase.getInstance(applicationContext)
+        val repository = DocumentRepository(applicationContext, database.documentDao())
 
         setContent {
             FihaScanTheme {
@@ -80,7 +84,8 @@ class MainActivity : ComponentActivity() {
                                 ).show()
                             }
                     },
-                    onSharePdf = { pdfFile -> sharePdfFile(pdfFile) }
+                    onSharePdf = { pdfFile -> sharePdfFile(pdfFile) },
+                    onOpenPdfExternal = { pdfFile -> openPdfFileExternal(pdfFile) }
                 )
             }
         }
@@ -102,5 +107,26 @@ class MainActivity : ComponentActivity() {
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
         startActivity(Intent.createChooser(shareIntent, "Bagikan PDF"))
+    }
+
+    private fun openPdfFileExternal(file: File) {
+        if (!file.exists()) {
+            Toast.makeText(this, "File PDF tidak ditemukan", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val uri = FileProvider.getUriForFile(
+            this,
+            "${packageName}.fileprovider",
+            file
+        )
+        val viewIntent = Intent(Intent.ACTION_VIEW).apply {
+            setDataAndType(uri, "application/pdf")
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        try {
+            startActivity(viewIntent)
+        } catch (_: ActivityNotFoundException) {
+            Toast.makeText(this, "Tidak ada aplikasi pembuka PDF terpasang", Toast.LENGTH_SHORT).show()
+        }
     }
 }

@@ -1,0 +1,86 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Back stacked paper shadow -->
+    <path
+        android:pathData="M37,29 L63,29 L74,40 L74,77 C74,80.3 71.3,83 68,83 L37,83 C33.7,83 31,80.3 31,77 L31,35 C31,31.7 33.7,29 37,29 Z"
+        android:fillColor="#33041D1A" />
+
+    <!-- Main Warm Ivory Document Sheet -->
+    <path
+        android:pathData="M35,26 L61,26 L73,38 L73,74 C73,77.3 70.3,80 67,80 L35,80 C31.7,80 29,77.3 29,74 L29,32 C29,28.7 31.7,26 35,26 Z"
+        android:fillColor="#FFFDF8" />
+
+    <!-- Folded Top-Right Corner -->
+    <path
+        android:pathData="M61,26 L61,34 C61,36.2 62.8,38 65,38 L73,38 Z"
+        android:fillColor="#CBECE5" />
+
+    <!-- Stylized Text Lines on Paper -->
+    <path
+        android:pathData="M37,43 L57,43"
+        android:strokeWidth="3.2"
+        android:strokeColor="#0D6359"
+        android:strokeLineCap="round" />
+    <path
+        android:pathData="M37,51 L65,51"
+        android:strokeWidth="2.8"
+        android:strokeColor="#78A8A1"
+        android:strokeLineCap="round" />
+    <path
+        android:pathData="M37,65 L61,65"
+        android:strokeWidth="2.8"
+        android:strokeColor="#78A8A1"
+        android:strokeLineCap="round" />
+    <path
+        android:pathData="M37,72 L52,72"
+        android:strokeWidth="2.8"
+        android:strokeColor="#A7CBC5"
+        android:strokeLineCap="round" />
+
+    <!-- Luminous Scan Beam Glow -->
+    <path
+        android:pathData="M24,54 L84,54 L84,62 L24,62 Z"
+        android:fillColor="#405EEAD4" />
+
+    <!-- Crisp Amber-Gold & Mint Laser Scan Line -->
+    <path
+        android:pathData="M23,58 L85,58"
+        android:strokeWidth="3.2"
+        android:strokeColor="#F59E0B"
+        android:strokeLineCap="round" />
+
+    <!-- Viewfinder Corner Brackets -->
+    <!-- Top-Left -->
+    <path
+        android:pathData="M23,31 L23,24 C23,21.8 24.8,20 27,20 L34,20"
+        android:strokeWidth="3.2"
+        android:strokeColor="#5EEAD4"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <!-- Top-Right -->
+    <path
+        android:pathData="M74,20 L81,20 C83.2,20 85,21.8 85,24 L85,31"
+        android:strokeWidth="3.2"
+        android:strokeColor="#5EEAD4"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <!-- Bottom-Left -->
+    <path
+        android:pathData="M23,77 L23,84 C23,86.2 24.8,88 27,88 L34,88"
+        android:strokeWidth="3.2"
+        android:strokeColor="#5EEAD4"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <!-- Bottom-Right -->
+    <path
+        android:pathData="M74,88 L81,88 C83.2,88 85,86.2 85,84 L85,77"
+        android:strokeWidth="3.2"
+        android:strokeColor="#5EEAD4"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+</vector>

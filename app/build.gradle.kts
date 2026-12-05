@@ -13,8 +13,8 @@ android {
         applicationId = "com.fiha.docscan"
         minSdk = 24
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 2
+        versionName = "1.1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -59,8 +59,12 @@ dependencies {
     implementation(libs.androidx.room.ktx)
     ksp(libs.androidx.room.compiler)
 
-    // ML Kit Document Scanner
+    // ML Kit Document Scanner & OCR
     implementation(libs.mlkit.document.scanner)
+    implementation(libs.mlkit.text.recognition)
+
+    // PDF Encryption (Password Protection)
+    implementation(libs.pdfbox.android)
 
     // Image loading
     implementation(libs.coil.compose)

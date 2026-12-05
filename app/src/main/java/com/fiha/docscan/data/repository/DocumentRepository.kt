@@ -4,8 +4,14 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
+import com.fiha.docscan.data.local.DocumentCategories
 import com.fiha.docscan.data.local.DocumentDao
 import com.fiha.docscan.data.local.ScannedDocumentEntity
+import com.fiha.docscan.util.GalleryExporter
+import com.fiha.docscan.util.OcrProcessor
+import com.fiha.docscan.util.PdfCompressionLevel
+import com.fiha.docscan.util.PdfTools
+import com.fiha.docscan.util.SignaturePlacement
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.withContext
@@ -30,7 +36,8 @@ class DocumentRepository(
         pdfUri: Uri,
         firstPageUri: Uri?,
         pageCount: Int,
-        customTitle: String? = null
+        customTitle: String? = null,
+        category: String = DocumentCategories.GENERAL
     ): Long = withContext(Dispatchers.IO) {
         val now = System.currentTimeMillis()
         val displayDate = SimpleDateFormat("dd MMM yyyy, HH:mm", Locale.getDefault()).format(Date(now))
@@ -53,7 +60,8 @@ class DocumentRepository(
             pageCount = pageCount.coerceAtLeast(1),
             createdAt = now,
             fileSizeBytes = pdfFile.length(),
-            isFavorite = false
+            isFavorite = false,
+            category = category
         )
         documentDao.insertDocument(entity)
     }
@@ -71,6 +79,11 @@ class DocumentRepository(
             documentDao.updateFavorite(document.id, !document.isFavorite)
         }
 
+    suspend fun updateCategory(document: ScannedDocumentEntity, category: String) =
+        withContext(Dispatchers.IO) {
+            documentDao.updateCategory(document.id, category)
+        }
+
     suspend fun deleteDocument(document: ScannedDocumentEntity) = withContext(Dispatchers.IO) {
         runCatching { File(document.pdfPath).delete() }
         document.thumbnailPath?.let { path ->
@@ -79,10 +92,180 @@ class DocumentRepository(
         documentDao.deleteDocument(document)
     }
 
-    /**
-     * Downscales and compresses the first scanned page into a lightweight JPEG thumbnail
-     * (~20-40 KB) to keep scrolling smooth and storage usage minimal.
-     */
+    suspend fun exportPageToGallery(
+        document: ScannedDocumentEntity,
+        pageIndex: Int
+    ): Result<String> {
+        return GalleryExporter.savePageToGallery(
+            context = context,
+            pdfFile = File(document.pdfPath),
+            documentTitle = document.title,
+            pageIndex = pageIndex
+        )
+    }
+
+    suspend fun exportAllPagesToGallery(
+        document: ScannedDocumentEntity
+    ): Result<Int> {
+        return GalleryExporter.saveAllPagesToGallery(
+            context = context,
+            pdfFile = File(document.pdfPath),
+            documentTitle = document.title
+        )
+    }
+
+    suspend fun extractOcrText(
+        document: ScannedDocumentEntity,
+        pageIndex: Int?
+    ): Result<String> = withContext(Dispatchers.IO) {
+        val result = OcrProcessor.extractTextFromPdf(File(document.pdfPath), pageIndex)
+        result.onSuccess { text ->
+            if (pageIndex == null && text.isNotBlank()) {
+                documentDao.updateExtractedText(document.id, text)
+            }
+        }
+        result
+    }
+
+    suspend fun applySignature(
+        document: ScannedDocumentEntity,
+        pageIndex: Int,
+        signatureBitmap: Bitmap,
+        placement: SignaturePlacement
+    ): Result<Long> = withContext(Dispatchers.IO) {
+        val thumbFile = document.thumbnailPath?.let { File(it) }
+        val result = PdfTools.applySignatureToPage(
+            pdfFile = File(document.pdfPath),
+            pageIndex = pageIndex,
+            signatureBitmap = signatureBitmap,
+            placement = placement,
+            thumbFile = thumbFile
+        )
+        result.onSuccess { newSize ->
+            documentDao.updateFileMetadata(
+                id = document.id,
+                pageCount = document.pageCount,
+                fileSizeBytes = newSize,
+                isPasswordProtected = document.isPasswordProtected
+            )
+        }
+        result
+    }
+
+    suspend fun reorderOrDeletePages(
+        document: ScannedDocumentEntity,
+        newPageOrder: List<Int>
+    ): Result<Int> = withContext(Dispatchers.IO) {
+        val pdfFile = File(document.pdfPath)
+        val thumbFile = document.thumbnailPath?.let { File(it) }
+        val result = PdfTools.rebuildPdfWithPageOrder(
+            pdfFile = pdfFile,
+            pageIndices = newPageOrder,
+            thumbFile = thumbFile
+        )
+        result.onSuccess { newCount ->
+            documentDao.updateFileMetadata(
+                id = document.id,
+                pageCount = newCount,
+                fileSizeBytes = pdfFile.length(),
+                isPasswordProtected = document.isPasswordProtected
+            )
+        }
+        result
+    }
+
+    suspend fun compressDocument(
+        document: ScannedDocumentEntity,
+        level: PdfCompressionLevel
+    ): Result<Long> = withContext(Dispatchers.IO) {
+        val result = PdfTools.compressPdf(File(document.pdfPath), level)
+        result.onSuccess { newSize ->
+            documentDao.updateFileMetadata(
+                id = document.id,
+                pageCount = document.pageCount,
+                fileSizeBytes = newSize,
+                isPasswordProtected = document.isPasswordProtected
+            )
+        }
+        result
+    }
+
+    suspend fun protectDocumentWithPassword(
+        document: ScannedDocumentEntity,
+        password: String
+    ): Result<Long> = withContext(Dispatchers.IO) {
+        val result = PdfTools.protectPdfWithPassword(context, File(document.pdfPath), password)
+        result.onSuccess { newSize ->
+            documentDao.updateFileMetadata(
+                id = document.id,
+                pageCount = document.pageCount,
+                fileSizeBytes = newSize,
+                isPasswordProtected = true
+            )
+        }
+        result
+    }
+
+    suspend fun mergeDocuments(documents: List<ScannedDocumentEntity>): Result<Int> =
+        withContext(Dispatchers.IO) {
+            val now = System.currentTimeMillis()
+            val displayDate = SimpleDateFormat("dd MMM, HH:mm", Locale.getDefault()).format(Date(now))
+            val baseName = "merged_$now"
+            val targetPdf = File(docsDir, "$baseName.pdf")
+            val targetThumb = File(docsDir, "${baseName}_thumb.jpg")
+
+            val result = PdfTools.mergePdfs(
+                sourceFiles = documents.map { File(it.pdfPath) },
+                targetPdfFile = targetPdf,
+                targetThumbFile = targetThumb
+            )
+            result.onSuccess { totalPages ->
+                val mergedEntity = ScannedDocumentEntity(
+                    title = "Gabungan (${documents.size} dok) $displayDate",
+                    pdfPath = targetPdf.absolutePath,
+                    thumbnailPath = targetThumb.takeIf { it.exists() }?.absolutePath,
+                    pageCount = totalPages,
+                    createdAt = now,
+                    fileSizeBytes = targetPdf.length(),
+                    category = DocumentCategories.GENERAL
+                )
+                documentDao.insertDocument(mergedEntity)
+            }
+            result
+        }
+
+    suspend fun createIdCardDocument(
+        frontUri: Uri,
+        backUri: Uri,
+        title: String
+    ): Result<Long> = withContext(Dispatchers.IO) {
+        val now = System.currentTimeMillis()
+        val baseName = "idcard_$now"
+        val targetPdf = File(docsDir, "$baseName.pdf")
+        val targetThumb = File(docsDir, "${baseName}_thumb.jpg")
+
+        val result = PdfTools.createIdCardPdf(
+            context = context,
+            frontUri = frontUri,
+            backUri = backUri,
+            targetPdfFile = targetPdf,
+            targetThumbFile = targetThumb
+        )
+        result.onSuccess { sizeBytes ->
+            val entity = ScannedDocumentEntity(
+                title = title.trim().ifBlank { "KTP / Identitas" },
+                pdfPath = targetPdf.absolutePath,
+                thumbnailPath = targetThumb.takeIf { it.exists() }?.absolutePath,
+                pageCount = 1,
+                createdAt = now,
+                fileSizeBytes = sizeBytes,
+                category = DocumentCategories.IDENTITY
+            )
+            documentDao.insertDocument(entity)
+        }
+        result
+    }
+
     private fun saveOptimizedThumbnail(sourceUri: Uri, targetFile: File): File? {
         return runCatching {
             val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
@@ -115,7 +298,6 @@ class DocumentRepository(
                 }
             }
 
-            // Fallback: copy raw image if bitmap decoding was unavailable
             context.contentResolver.openInputStream(sourceUri)?.use { input ->
                 targetFile.outputStream().use { output -> input.copyTo(output) }
             }

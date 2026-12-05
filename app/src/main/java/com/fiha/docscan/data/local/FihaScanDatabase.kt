@@ -9,7 +9,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 
 @Database(
     entities = [ScannedDocumentEntity::class],
-    version = 2,
+    version = 3,
     exportSchema = false
 )
 abstract class FihaScanDatabase : RoomDatabase() {
@@ -30,6 +30,20 @@ abstract class FihaScanDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "ALTER TABLE scanned_documents ADD COLUMN category TEXT NOT NULL DEFAULT 'Umum'"
+                )
+                db.execSQL(
+                    "ALTER TABLE scanned_documents ADD COLUMN extractedText TEXT NOT NULL DEFAULT ''"
+                )
+                db.execSQL(
+                    "ALTER TABLE scanned_documents ADD COLUMN isPasswordProtected INTEGER NOT NULL DEFAULT 0"
+                )
+            }
+        }
+
         fun getInstance(context: Context): FihaScanDatabase {
             return INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
@@ -37,7 +51,7 @@ abstract class FihaScanDatabase : RoomDatabase() {
                     FihaScanDatabase::class.java,
                     "fihascan_db"
                 )
-                    .addMigrations(MIGRATION_1_2)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
                     .build()
                     .also { INSTANCE = it }
             }

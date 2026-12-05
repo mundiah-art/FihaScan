@@ -449,7 +449,7 @@ fun DocumentViewerScreen(
                             )
                         }
 
-                        AnimatedVisibility(
+                        androidx.compose.animation.AnimatedVisibility(
                             visible = isCurrentPageZoomed,
                             enter = fadeIn(),
                             exit = fadeOut(),
